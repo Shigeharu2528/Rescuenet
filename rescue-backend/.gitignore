@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+venv/
+env/
+.venv/
+
+# Environment — NEVER commit real keys
+.env
+
+# Database — included in .gitignore since Render uses a persistent disk
+# Comment out the next line if you want to commit seed data for demo
+rescuenet.db
+
+# Uploads
+uploads/*
+!uploads/.gitkeep
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/

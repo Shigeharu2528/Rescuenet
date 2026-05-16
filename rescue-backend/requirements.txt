@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+sqlalchemy
+python-multipart
+aiosqlite
+imagehash
+Pillow
+numpy
+httpx
+passlib[bcrypt]
+python-jose[cryptography]
+python-dotenv
+tweepy
+langdetect

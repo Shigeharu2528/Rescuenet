@@ -1,0 +1,2018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RescueNet — Animal Rescue Dispatch</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<style>
+  :root {
+    /* Emerald Theme (Default) */
+    --bg-emerald: #070d0a; --panel-emerald: #0d1a13; --panel2-emerald: #112018;
+    --border-emerald: #1e3a28; --green-emerald: #2dff7a; --green-dim-emerald: #1a9949;
+    --amber-emerald: #ffb830; --red-emerald: #ff4545; --blue-emerald: #38c5ff;
+    --text-emerald: #c8e8d0; --text-dim-emerald: #5a7a62;
+
+    /* Cyber Theme */
+    --bg-cyber: #050510; --panel-cyber: #0a0a1a; --panel2-cyber: #101026;
+    --border-cyber: #202040; --green-cyber: #00ffcc; --green-dim-cyber: #0088aa;
+    --amber-cyber: #ff2a7e; --red-cyber: #ff2a2a; --blue-cyber: #a255ff;
+    --text-cyber: #d0d0f0; --text-dim-cyber: #606080;
+
+    /* Sunset Theme */
+    --bg-sunset: #120804; --panel-sunset: #1a0f0a; --panel2-sunset: #261710;
+    --border-sunset: #3d2215; --green-sunset: #ff9933; --green-dim-sunset: #aa5511;
+    --amber-sunset: #ffcc00; --red-sunset: #ff4444; --blue-sunset: #55aaff;
+    --text-sunset: #f5d0b5; --text-dim-sunset: #805a46;
+
+    /* Cloud Theme (Light) */
+    --bg-cloud: #f4f6f8; --panel-cloud: #ffffff; --panel2-cloud: #e8eaed;
+    --border-cloud: #d1d5db; --green-cloud: #10b981; --green-dim-cloud: #059669;
+    --amber-cloud: #f59e0b; --red-cloud: #ef4444; --blue-cloud: #3b82f6;
+    --text-cloud: #1f2937; --text-dim-cloud: #6b7280;
+
+    /* Paper Theme (Light) */
+    --bg-paper: #fdfbf7; --panel-paper: #f4eedd; --panel2-paper: #eae1c8;
+    --border-paper: #d9cab3; --green-paper: #2e7d32; --green-dim-paper: #1b5e20;
+    --amber-paper: #ed6c02; --red-paper: #d32f2f; --blue-paper: #0288d1;
+    --text-paper: #3e2723; --text-dim-paper: #5d4037;
+
+    /* Base Applied Variables */
+    --bg: var(--bg-emerald);
+    --panel: var(--panel-emerald);
+    --panel2: var(--panel2-emerald);
+    --border: var(--border-emerald);
+    --green: var(--green-emerald);
+    --green-dim: var(--green-dim-emerald);
+    --amber: var(--amber-emerald);
+    --red: var(--red-emerald);
+    --blue: var(--blue-emerald);
+    --text: var(--text-emerald);
+    --text-dim: var(--text-dim-emerald);
+
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'Space Mono', monospace;
+  }
+  
+  body[data-theme="cyber"] {
+    --bg: var(--bg-cyber); --panel: var(--panel-cyber); --panel2: var(--panel2-cyber);
+    --border: var(--border-cyber); --green: var(--green-cyber); --green-dim: var(--green-dim-cyber);
+    --amber: var(--amber-cyber); --red: var(--red-cyber); --blue: var(--blue-cyber);
+    --text: var(--text-cyber); --text-dim: var(--text-dim-cyber);
+  }
+  body[data-theme="sunset"] {
+    --bg: var(--bg-sunset); --panel: var(--panel-sunset); --panel2: var(--panel2-sunset);
+    --border: var(--border-sunset); --green: var(--green-sunset); --green-dim: var(--green-dim-sunset);
+    --amber: var(--amber-sunset); --red: var(--red-sunset); --blue: var(--blue-sunset);
+    --text: var(--text-sunset); --text-dim: var(--text-dim-sunset);
+  }
+  body[data-theme="cloud"] {
+    --bg: var(--bg-cloud); --panel: var(--panel-cloud); --panel2: var(--panel2-cloud);
+    --border: var(--border-cloud); --green: var(--green-cloud); --green-dim: var(--green-dim-cloud);
+    --amber: var(--amber-cloud); --red: var(--red-cloud); --blue: var(--blue-cloud);
+    --text: var(--text-cloud); --text-dim: var(--text-dim-cloud);
+  }
+  body[data-theme="paper"] {
+    --bg: var(--bg-paper); --panel: var(--panel-paper); --panel2: var(--panel2-paper);
+    --border: var(--border-paper); --green: var(--green-paper); --green-dim: var(--green-dim-paper);
+    --amber: var(--amber-paper); --red: var(--red-paper); --blue: var(--blue-paper);
+    --text: var(--text-paper); --text-dim: var(--text-dim-paper);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.4;
+  }
+
+  /* Topbar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 28px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(7,13,10,0.95);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--green);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+
+  .logo-text {
+    font-family: var(--font-head);
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+    color: #fff;
+  }
+
+  .logo-text span { color: var(--green); }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(45,255,122,0.08);
+    border: 1px solid rgba(45,255,122,0.2);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    color: var(--green);
+  }
+
+  .live-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .ngo-badge {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 11px;
+    color: var(--text);
+  }
+
+  /* Main layout */
+  .main {
+    display: grid;
+    grid-template-columns: 340px 1fr 300px;
+    grid-template-rows: auto 1fr;
+    height: calc(100vh - 65px);
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .stat {
+    padding: 16px 24px;
+    border-right: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    animation: fadeSlideUp 0.5s ease both;
+  }
+
+  .stat:nth-child(1) { animation-delay: 0.05s; }
+  .stat:nth-child(2) { animation-delay: 0.1s; }
+  .stat:nth-child(3) { animation-delay: 0.15s; }
+  .stat:nth-child(4) { animation-delay: 0.2s; border-right: none; }
+
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .stat-label {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+  }
+
+  .stat-value {
+    font-family: var(--font-head);
+    font-weight: 800;
+    font-size: 32px;
+    line-height: 1;
+  }
+
+  .stat-value.green { color: var(--green); }
+  .stat-value.amber { color: var(--amber); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.blue { color: var(--blue); }
+
+  .stat-sub {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  .stat-glow {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 2px;
+  }
+
+  /* Feed panel */
+  .feed-panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--panel);
+  }
+
+  .panel-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-title {
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text);
+  }
+
+  .count-badge {
+    background: var(--red);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 10px;
+    padding: 2px 8px;
+  }
+
+  .feed-scroll {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .feed-item {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.15s;
+    animation: slideIn 0.4s ease both;
+    position: relative;
+  }
+
+  .feed-item:hover { background: rgba(45,255,122,0.03); }
+  .feed-item.active { background: rgba(45,255,122,0.06); border-left: 2px solid var(--green); }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .feed-item:nth-child(1) { animation-delay: 0.1s; }
+  .feed-item:nth-child(2) { animation-delay: 0.15s; }
+  .feed-item:nth-child(3) { animation-delay: 0.2s; }
+  .feed-item:nth-child(4) { animation-delay: 0.25s; }
+  .feed-item:nth-child(5) { animation-delay: 0.3s; }
+  .feed-item:nth-child(6) { animation-delay: 0.35s; }
+
+  .feed-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .platform-tag {
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 700;
+  }
+
+  .platform-tag.twitter { background: rgba(56,197,255,0.15); color: var(--blue); }
+  .platform-tag.facebook { background: rgba(66,103,178,0.2); color: #6b8fe8; }
+  .platform-tag.whatsapp { background: rgba(37,211,102,0.15); color: #25d366; }
+
+  .urgency-tag {
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 700;
+    margin-left: auto;
+  }
+
+  .urgency-tag.critical { background: rgba(255,69,69,0.2); color: var(--red); }
+  .urgency-tag.high { background: rgba(255,184,48,0.2); color: var(--amber); }
+  .urgency-tag.medium { background: rgba(45,255,122,0.15); color: var(--green); }
+
+  .language-tag {
+    font-size: 9px;
+    letter-spacing: 1px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.08);
+    color: var(--text-dim);
+    margin-left: 2px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+
+  .feed-text {
+    font-size: 12px;
+    color: var(--text);
+    line-height: 1.5;
+    margin-bottom: 8px;
+  }
+
+  .feed-extract {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .extract-chip {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+
+  .extract-chip .label {
+    color: var(--green);
+    margin-right: 4px;
+  }
+
+  .feed-time {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 8px;
+  }
+
+  /* Map area */
+  .map-area {
+    position: relative;
+    overflow: hidden;
+    background: #070f0a;
+    flex: 1;
+    min-height: 400px;
+  }
+
+  .map-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 30% 40%, rgba(45,255,122,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse at 70% 60%, rgba(56,197,255,0.03) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Map Container Integration Constraints */
+  .leaflet-container {
+    background: #070f0a;
+    font-family: var(--font-mono);
+  }
+
+  .custom-leaflet-marker {
+    background: transparent;
+    border: none;
+    overflow: visible;
+  }
+
+  .map-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .map-controls {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 10;
+  }
+
+  .map-btn {
+    width: 34px; height: 34px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    font-family: var(--font-head);
+    letter-spacing: 0;
+  }
+
+  .map-btn:hover { background: var(--panel2); border-color: var(--green); color: var(--green); }
+
+  .map-filters {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    display: flex;
+    gap: 12px;
+    z-index: 10;
+  }
+
+  .filter-pill {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 10px;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    backdrop-filter: blur(8px);
+    transition: all 0.15s;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .filter-pill:hover, .filter-pill.active {
+    border-color: var(--green);
+    color: var(--green);
+    background: rgba(45,255,122,0.08);
+  }
+
+  /* Incident markers */
+  .map-markers {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .marker {
+    position: absolute;
+    pointer-events: all;
+    cursor: pointer;
+    transform: translate(-50%, -50%);
+  }
+
+  .marker-dot {
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    border: 2px solid;
+    position: relative;
+    animation: markerPop 0.4s ease both;
+  }
+
+  @keyframes markerPop {
+    from { transform: scale(0); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .marker-dot::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 1px solid;
+    animation: ripple 2s ease-in-out infinite;
+    opacity: 0;
+  }
+
+  @keyframes ripple {
+    0% { transform: scale(1); opacity: 0.6; }
+    100% { transform: scale(2.5); opacity: 0; }
+  }
+
+  .marker.critical .marker-dot { background: var(--red); border-color: var(--red); box-shadow: 0 0 12px rgba(255,69,69,0.5); }
+  .marker.critical .marker-dot::after { border-color: var(--red); }
+  .marker.en-route .marker-dot { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 12px rgba(255,184,48,0.5); }
+  .marker.en-route .marker-dot::after { border-color: var(--amber); }
+  .marker.rescued .marker-dot { background: var(--green); border-color: var(--green); box-shadow: 0 0 12px rgba(45,255,122,0.4); }
+  .marker.rescued .marker-dot::after { border-color: var(--green); }
+  .marker.claimed .marker-dot { background: var(--blue); border-color: var(--blue); box-shadow: 0 0 12px rgba(56,197,255,0.4); }
+  .marker.claimed .marker-dot::after { border-color: var(--blue); }
+
+  .marker-label {
+    position: absolute;
+    top: -28px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 9px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 6px;
+    color: var(--text);
+    pointer-events: none;
+    display: none;
+  }
+
+  .marker:hover .marker-label { display: block; }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  .legend-dot.critical { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  .legend-dot.amber { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+  .legend-dot.blue { background: var(--blue); box-shadow: 0 0 6px var(--blue); }
+  .legend-dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+  /* Right panel */
+  .right-panel {
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--panel);
+  }
+
+  .incident-detail {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px;
+    max-height: 420px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .detail-section {
+    margin-bottom: 20px;
+    animation: fadeIn 0.3s ease both;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .detail-label {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .detail-value {
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.5;
+  }
+
+  .incident-title {
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 18px;
+    color: #fff;
+    margin-bottom: 4px;
+    line-height: 1.2;
+  }
+
+  .incident-id {
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-bottom: 16px;
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    margin-bottom: 20px;
+  }
+
+  .status-badge.unclaimed { background: rgba(255,69,69,0.15); color: var(--red); border: 1px solid rgba(255,69,69,0.3); }
+  .status-badge.claimed { background: rgba(56,197,255,0.15); color: var(--blue); border: 1px solid rgba(56,197,255,0.3); }
+  .status-badge.en-route { background: rgba(255,184,48,0.15); color: var(--amber); border: 1px solid rgba(255,184,48,0.3); }
+  .status-badge.rescued { background: rgba(45,255,122,0.15); color: var(--green); border: 1px solid rgba(45,255,122,0.3); }
+
+  .original-post {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text);
+    margin-bottom: 16px;
+    border-left: 3px solid var(--green-dim);
+    font-style: italic;
+  }
+
+  .action-btn {
+    width: 100%;
+    padding: 13px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    margin-bottom: 8px;
+  }
+
+  .action-btn.primary {
+    background: var(--green);
+    color: #050f08;
+  }
+
+  .action-btn.primary:hover {
+    background: #50ffaa;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(45,255,122,0.25);
+  }
+
+  .action-btn.secondary {
+    background: transparent;
+    color: var(--amber);
+    border: 1px solid var(--amber);
+  }
+
+  .action-btn.secondary:hover {
+    background: rgba(255,184,48,0.1);
+  }
+
+  .action-btn.danger {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    font-size: 11px;
+    padding: 10px;
+  }
+
+  .action-btn.danger:hover { border-color: var(--red); color: var(--red); }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 16px 0;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .info-card {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+  }
+
+  .info-card-label {
+    font-size: 9px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 5px;
+  }
+
+  .info-card-value {
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  /* Activity feed bottom */
+  .activity-log {
+    border-top: 1px solid var(--border);
+    padding: 16px 20px;
+    max-height: 160px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .activity-item {
+    display: flex;
+    gap: 10px;
+    padding: 5px 0;
+    font-size: 10px;
+    color: var(--text-dim);
+    align-items: flex-start;
+  }
+
+  .activity-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    margin-top: 4px;
+    flex-shrink: 0;
+  }
+
+  .activity-dot.green { background: var(--green); }
+  .activity-dot.amber { background: var(--amber); }
+  .activity-dot.blue { background: var(--blue); }
+
+  .activity-time { color: var(--text-dim); opacity: 0.6; white-space: nowrap; }
+
+  /* Map grid lines */
+  .grid-lines {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(45,255,122,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(45,255,122,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* Notification toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--panel2);
+    border: 1px solid var(--green);
+    border-radius: 10px;
+    padding: 14px 20px;
+    font-size: 12px;
+    color: var(--text);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4), 0 0 0 1px rgba(45,255,122,0.1);
+    pointer-events: none;
+  }
+
+  .toast.show {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  .toast-icon { font-size: 18px; }
+
+  /* Scrollbar styles */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+
+
+
+  /* Not-logged-in badge */
+  .ngo-badge.logged-out {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-style: italic;
+    opacity: 1;
+  }
+
+  /* Empty state placeholder */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 32px 16px;
+    color: var(--text-dim);
+    font-size: 11px;
+    text-align: center;
+    line-height: 1.6;
+  }
+  .empty-state-icon {
+    font-size: 28px;
+    opacity: 0.4;
+    margin-bottom: 4px;
+  }
+
+  /* Auth Modal */
+  .auth-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(8px);
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .auth-overlay.active {
+    display: flex;
+    opacity: 1;
+  }
+  .auth-modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    width: 360px;
+    padding: 24px;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.5);
+    transform: translateY(20px);
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .auth-overlay.active .auth-modal {
+    transform: translateY(0);
+  }
+  .auth-header {
+    text-align: center;
+    margin-bottom: 24px;
+  }
+  .auth-title {
+    font-family: var(--font-head);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .auth-subtitle {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+  .auth-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    margin-bottom: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .auth-input:focus {
+    border-color: var(--green);
+  }
+  .auth-divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 16px 0;
+  }
+  .auth-divider::before, .auth-divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid var(--border);
+  }
+  .auth-divider span {
+    padding: 0 10px;
+    color: var(--text-dim);
+    font-size: 10px;
+    text-transform: uppercase;
+  }
+  .auth-btn-social {
+    width: 100%;
+    margin-bottom: 8px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .auth-btn-social:hover {
+    background: var(--bg);
+    border-color: var(--text-dim);
+  }
+  .auth-switch {
+    text-align: center;
+    margin-top: 16px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .auth-switch a {
+    color: var(--green);
+    cursor: pointer;
+    text-decoration: underline;
+  }
+  .nav-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .nav-btn:hover {
+    border-color: var(--green);
+    color: var(--green);
+  }
+
+
+  /* New incident flash */
+  @keyframes newFlash {
+    0%, 100% { background: transparent; }
+    50% { background: rgba(255,69,69,0.08); }
+  }
+
+  .feed-item.new-flash {
+    animation: newFlash 0.6s ease 3;
+  }
+
+  .map-city-label {
+    position: absolute;
+    font-size: 10px;
+    color: rgba(90,122,98,0.6);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+
+  /* Phase 10: Hotspots Panel */
+  .hotspots-panel {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 0 14px 12px;
+    flex-shrink: 0;
+  }
+
+  .hotspot-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 11px;
+  }
+  .hotspot-row:last-child { border-bottom: none; }
+  .hotspot-rank {
+    color: var(--text-dim);
+    font-size: 10px;
+    min-width: 18px;
+  }
+  .hotspot-loc { flex: 1; color: var(--text); padding: 0 6px; }
+  .hotspot-count {
+    color: var(--green);
+    font-weight: 700;
+    font-size: 12px;
+    background: rgba(45,255,122,0.08);
+    border-radius: 4px;
+    padding: 1px 7px;
+  }
+
+  /* Heatmap time filter */
+  .time-filter-select {
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    cursor: pointer;
+    outline: none;
+    margin-top: 6px;
+    width: 100%;
+  }
+
+  .heatmap-toggle-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+    font-family: var(--font-head);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    transition: all 0.15s;
+    margin-top: 0;
+    letter-spacing: 0.5px;
+  }
+  .heatmap-toggle-btn:hover, .heatmap-toggle-btn.active {
+    background: rgba(255,100,50,0.15);
+    border-color: #ff6432;
+    color: #ff6432;
+  }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--bg)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <path d="M12 8v8"/>
+        <path d="M8 12h8"/>
+      </svg>
+    </div>
+    <div class="logo-text">Rescue<span>Net</span></div>
+  </div>
+  <div class="live-badge">
+    <div class="live-dot"></div>
+    LIVE MONITORING
+  </div>
+  <div class="topbar-right">
+    <select id="theme-select" onchange="changeTheme(this.value)" style="background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:4px 8px; border-radius:4px; font-family:var(--font-mono); font-size:11px; cursor:pointer; outline:none;">
+      <option value="emerald">Emerald Variant</option>
+      <option value="cyber">Cyber Variant</option>
+      <option value="sunset">Sunset Variant</option>
+      <option value="cloud">Cloud Variant (Light)</option>
+      <option value="paper">Paper Variant (Light)</option>
+    </select>
+    <select id="language-select" onchange="changeLanguage(this.value)" style="background:var(--panel2); border:1px solid var(--border); color:var(--text); padding:4px 8px; border-radius:4px; font-family:var(--font-mono); font-size:11px; cursor:pointer; outline:none;">
+      <option value="en">🌐 English</option>
+      <option value="ta">தமிழ்</option>
+      <option value="te">తెలుగు</option>
+      <option value="kn">ಕನ್ನಡ</option>
+      <option value="hi">हिन्दी</option>
+    </select>
+    <span id="clock">--:--:--</span>
+    <button class="nav-btn" id="nav-auth-btn" onclick="toggleAuthAction()">Sign In / Register</button>
+    <div class="ngo-badge logged-out" id="ngo-badge">Not logged in</div>
+  </div>
+</div>
+
+<!-- MAIN GRID -->
+<div class="main">
+
+  <!-- STATS BAR -->
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-glow" style="background: linear-gradient(90deg, var(--red), transparent)"></div>
+      <div class="stat-label">Unclaimed</div>
+      <div class="stat-value red" id="stat-unclaimed">8</div>
+      <div class="stat-sub">Needs immediate action</div>
+    </div>
+    <div class="stat">
+      <div class="stat-glow" style="background: linear-gradient(90deg, var(--amber), transparent)"></div>
+      <div class="stat-label">En Route</div>
+      <div class="stat-value amber" id="stat-enroute">3</div>
+      <div class="stat-sub">Teams dispatched</div>
+    </div>
+    <div class="stat">
+      <div class="stat-glow" style="background: linear-gradient(90deg, var(--green), transparent)"></div>
+      <div class="stat-label">Rescued Today</div>
+      <div class="stat-value green" id="stat-rescued">14</div>
+      <div class="stat-sub">Total rescues confirmed</div>
+    </div>
+    <div class="stat">
+      <div class="stat-glow" style="background: linear-gradient(90deg, var(--blue), transparent)"></div>
+      <div class="stat-label">Reports / Hour</div>
+      <div class="stat-value blue" id="stat-rph">0</div>
+      <div class="stat-sub">Last 60 minutes</div>
+    </div>
+  </div>
+
+  <!-- FEED PANEL -->
+  <div class="feed-panel">
+    <div class="panel-header">
+      <div class="panel-title" data-i18n="feed_title">Social Feed</div>
+      <div class="count-badge" id="new-count">8 new</div>
+    </div>
+    <div class="feed-scroll" id="feed-scroll">
+      <div id="feed-empty" style="padding:24px;text-align:center;color:var(--muted);font-size:12px;">
+        Loading incidents…
+      </div>
+    </div>
+  </div>
+
+  <!-- MAP -->
+  <div class="map-area">
+    <div class="map-bg"></div>
+    <div class="grid-lines"></div>
+
+    <!-- Real Leaflet Map -->
+    <div id="real-map" style="position: absolute; inset: 0; z-index: 1;"></div>
+
+    <!-- Controls -->
+    <div class="map-controls">
+      <button class="map-btn" title="Zoom in">+</button>
+      <button class="map-btn" title="Zoom out">−</button>
+      <button class="map-btn" title="Center">&#9678;</button>
+      <button class="heatmap-toggle-btn" id="toggle-heatmap" title="Toggle Heatmap">H</button>
+
+    </div>
+
+    <!-- Filters -->
+    <div class="map-filters">
+      <div class="filter-pill active" onclick="toggleFilter(this)">All</div>
+      <div class="filter-pill" onclick="toggleFilter(this)"><div class="legend-dot critical"></div>Unclaimed</div>
+      <div class="filter-pill" onclick="toggleFilter(this)"><div class="legend-dot blue"></div>Claimed</div>
+      <div class="filter-pill" onclick="toggleFilter(this)"><div class="legend-dot amber"></div>En Route</div>
+      <div class="filter-pill" onclick="toggleFilter(this)"><div class="legend-dot green"></div>Rescued</div>
+    </div>
+
+
+  </div>
+
+  <!-- RIGHT PANEL - INCIDENT DETAIL -->
+  <div class="right-panel">
+    <div class="panel-header">
+      <div class="panel-title" data-i18n="detail_title">Incident Detail</div>
+    </div>
+
+    <!-- Hotspots Panel -->
+    <div class="hotspots-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div class="panel-title" data-i18n="hotspots_title" style="font-size:11px;">Hotspots</div>
+      </div>
+      <div id="hotspots-list" style="color:var(--text-dim);font-size:11px;">Loading…</div>
+    </div>
+
+    <div style="padding: 10px 20px; position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--border); z-index: 5;">
+      <button class="action-btn primary" id="show-report-form" data-i18n="report_btn" style="width:100%;margin-bottom:4px;">+ Report New Incident</button>
+    </div>
+    <div id="report-form-container" style="display:none;padding:0 20px 16px;">
+      <form id="report-form" enctype="multipart/form-data">
+        <input type="text" name="text" placeholder="Description *" class="auth-input" required style="margin-bottom:6px;"><br>
+        <input type="text" name="location" placeholder="Location *" class="auth-input" required style="margin-bottom:6px;"><br>
+        <input type="text" name="source" placeholder="Source (e.g., Twitter @user) *" class="auth-input" required style="margin-bottom:6px;"><br>
+        <input type="text" name="animal" placeholder="Animal type" class="auth-input" style="margin-bottom:6px;"><br>
+        <input type="text" name="injury" placeholder="Injury / condition" class="auth-input" style="margin-bottom:6px;"><br>
+        <select name="urgency" class="auth-input" style="margin-bottom:10px;">
+          <option value="MEDIUM">Urgency: Medium</option>
+          <option value="HIGH">Urgency: High</option>
+          <option value="CRITICAL">Urgency: Critical</option>
+        </select><br>
+        <input type="file" name="image" accept="image/*" style="margin-bottom:10px;color:var(--muted);font-size:12px;"><br>
+        <button type="submit" class="action-btn primary" data-i18n="submit_btn" style="width:100%;">Submit Report</button>
+      </form>
+    </div>
+
+    <div class="incident-detail" id="incident-detail">
+      <div class="empty-state" id="detail-empty-state">
+        <div class="empty-state-icon">&#9638;</div>
+        <div>Select an incident from the feed to view details and take action.</div>
+      </div>
+    </div>
+    <div class="activity-log" id="activity-log">
+      <div class="panel-title" data-i18n="activity_title" style="font-size: 10px; margin-bottom: 8px;">Activity Log</div>
+      <div id="activity-empty" style="font-size:10px;color:var(--text-dim);padding:4px 0;">No activity yet. Actions taken on incidents will appear here.</div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <div class="toast-icon"></div>
+  <div id="toast-msg">Action completed</div>
+</div>
+
+<div class="auth-overlay" id="auth-overlay">
+  <div class="auth-modal">
+    <div style="text-align: right;">
+      <span style="cursor:pointer; color:var(--text-dim); font-size:16px;" onclick="closeAuth()">✕</span>
+    </div>
+    <div class="auth-header">
+      <div class="auth-title" id="auth-title">Welcome Back</div>
+      <div class="auth-subtitle" id="auth-subtitle">Sign in to coordinate rescues</div>
+    </div>
+    
+    <div id="auth-form-fields">
+      <input type="email" class="auth-input" id="auth-email" placeholder="Email Address" />
+      <input type="password" class="auth-input" id="auth-password" placeholder="Password" />
+      <input type="text" class="auth-input" id="auth-ngo-name" placeholder="NGO Name (e.g. PETA Chennai)" style="display:none;" />
+    </div>
+
+    <div id="auth-error" style="color:var(--red);font-size:11px;margin-bottom:8px;display:none;"></div>
+    
+    <button class="action-btn primary" id="auth-submit-btn" style="margin-top:4px;" onclick="handleAuth()">Sign In</button>
+    
+    <div class="auth-switch">
+      <span id="auth-switch-text">Don't have an account?</span> 
+      <a onclick="toggleAuthMode()" id="auth-switch-link">Register NGO</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ─── i18n Translations ────────────────────────────────────────────
+  const translations = {
+    en: {"app_name":"RescueNet","live_monitoring":"LIVE MONITORING","feed_title":"Social Feed","detail_title":"Incident Detail","report_btn":"+ Report New Incident","submit_btn":"Submit Report","claim_btn":"Claim Incident","enroute_btn":"Mark En Route","rescued_btn":"Mark Rescued","rescue_done":"Rescue complete. Auto-reply sent to reporter.","signin_btn":"Sign In / Register","logout_btn":"Log Out","login_prompt":"🔒 Sign in to take action","animal_label":"Animal","urgency_label":"Urgency","injury_label":"Injury / Condition","location_label":"Location (NLP Extracted)","source_label":"Source","ai_severity_label":"🤖 AI Severity","ai_confidence_label":"🤖 Species Confidence","claimed_by_label":"🏥 Claimed By","map_accuracy_label":"📍 Map Accuracy","language_label":"🌐 Language","exact_location":"✅ Exact location (geocoded)","approx_location":"⚠️ Approximate (fallback coordinates)","activity_title":"Activity Log","claimed_toast":"Incident claimed. Team assigned.","enroute_toast":"Team en route to location.","rescued_toast":"Rescue confirmed! Auto-reply sent to reporter.","not_logged_in":"Not logged in","unclaimed":"Unclaimed","claimed":"Claimed","en_route":"En Route","rescued":"Rescued","hotspots_title":"Hotspots","no_incidents_period":"No incidents in this period"},
+    ta: {"app_name":"RescueNet","live_monitoring":"நேரடி கண்காணிப்பு","feed_title":"சமூக ஊட்டம்","detail_title":"சம்பவ விவரம்","report_btn":"+ புதிய சம்பவம் அறிவிக்கவும்","submit_btn":"அறிக்கை சமர்ப்பிக்கவும்","claim_btn":"உரிமை கோரு","enroute_btn":"வழியில் உள்ளது","rescued_btn":"மீட்கப்பட்டது","rescue_done":"மீட்பு முடிந்தது. தானியங்கி பதில் அனுப்பப்பட்டது.","signin_btn":"உள்நுழை / பதிவு செய்","logout_btn":"வெளியேறு","login_prompt":"🔒 செயல் எடுக்க உள்நுழையவும்","animal_label":"விலங்கு","urgency_label":"அவசரம்","injury_label":"காயம் / நிலை","location_label":"இடம்","source_label":"மூலம்","ai_severity_label":"🤖 AI தீவிரம்","ai_confidence_label":"🤖 இனம் நம்பகத்தன்மை","claimed_by_label":"🏥 யார் கோரினார்","map_accuracy_label":"📍 வரைபட துல்லியம்","language_label":"🌐 மொழி","exact_location":"✅ துல்லியமான இடம்","approx_location":"⚠️ தோராயமான இடம்","activity_title":"செயல்பாட்டு பதிவு","claimed_toast":"சம்பவம் கோரப்பட்டது.","enroute_toast":"குழு வழியில் உள்ளது.","rescued_toast":"மீட்பு உறுதிப்படுத்தப்பட்டது!","not_logged_in":"உள்நுழையவில்லை","unclaimed":"கோரப்படவில்லை","claimed":"கோரப்பட்டது","en_route":"வழியில்","rescued":"மீட்கப்பட்டது","hotspots_title":"ஹாட்ஸ்பாட்கள்","no_incidents_period":"இந்த காலகட்டத்தில் சம்பவங்கள் இல்லை"},
+    te: {"app_name":"RescueNet","live_monitoring":"లైవ్ మానిటరింగ్","feed_title":"సోషల్ ఫీడ్","detail_title":"సంఘటన వివరాలు","report_btn":"+ కొత్త సంఘటన నివేదించు","submit_btn":"నివేదిక సమర్పించు","claim_btn":"క్లెయిమ్ చేయి","enroute_btn":"దారిలో ఉన్నారు","rescued_btn":"రక్షించబడింది","rescue_done":"రక్షణ పూర్తయింది. స్వయంచాలక సమాధానం పంపబడింది.","signin_btn":"సైన్ ఇన్ / నమోదు","logout_btn":"లాగ్ అవుట్","login_prompt":"🔒 చర్య తీసుకోవడానికి సైన్ ఇన్ చేయండి","animal_label":"జంతువు","urgency_label":"అత్యవసరం","injury_label":"గాయం / స్థితి","location_label":"స్థానం","source_label":"మూలం","ai_severity_label":"🤖 AI తీవ్రత","ai_confidence_label":"🤖 జాతి నమ్మకం","claimed_by_label":"🏥 క్లెయిమ్ చేసినవారు","map_accuracy_label":"📍 మ్యాప్ ఖచ్చితత్వం","language_label":"🌐 భాష","exact_location":"✅ ఖచ్చితమైన స్థానం","approx_location":"⚠️ అంచనా స్థానం","activity_title":"కార్యాచరణ లాగ్","claimed_toast":"సంఘటన క్లెయిమ్ చేయబడింది.","enroute_toast":"బృందం దారిలో ఉంది.","rescued_toast":"రక్షణ నిర్ధారించబడింది!","not_logged_in":"లాగిన్ కాలేదు","unclaimed":"క్లెయిమ్ కాలేదు","claimed":"క్లెయిమ్ అయింది","en_route":"దారిలో","rescued":"రక్షించబడింది","hotspots_title":"హాట్‌స్పాట్‌లు","no_incidents_period":"ఈ కాలంలో సంఘటనలు లేవు"},
+    kn: {"app_name":"RescueNet","live_monitoring":"ನೇರ ಮೇಲ್ವಿಚಾರಣೆ","feed_title":"ಸಾಮಾಜಿಕ ಫೀಡ್","detail_title":"ಘಟನೆ ವಿವರ","report_btn":"+ ಹೊಸ ಘಟನೆ ವರದಿ ಮಾಡಿ","submit_btn":"ವರದಿ ಸಲ್ಲಿಸಿ","claim_btn":"ಕ್ಲೇಮ್ ಮಾಡಿ","enroute_btn":"ದಾರಿಯಲ್ಲಿದ್ದಾರೆ","rescued_btn":"ರಕ್ಷಿಸಲಾಗಿದೆ","rescue_done":"ರಕ್ಷಣೆ ಪೂರ್ಣಗೊಂಡಿದೆ. ಸ್ವಯಂ-ಉತ್ತರ ಕಳುಹಿಸಲಾಗಿದೆ.","signin_btn":"ಸೈನ್ ಇನ್ / ನೋಂದಣಿ","logout_btn":"ಲಾಗ್ ಔಟ್","login_prompt":"🔒 ಕ್ರಮ ತೆಗೆದುಕೊಳ್ಳಲು ಸೈನ್ ಇನ್ ಮಾಡಿ","animal_label":"ಪ್ರಾಣಿ","urgency_label":"ತುರ್ತು","injury_label":"ಗಾಯ / ಸ್ಥಿತಿ","location_label":"ಸ್ಥಳ","source_label":"ಮೂಲ","ai_severity_label":"🤖 AI ತೀವ್ರತೆ","ai_confidence_label":"🤖 ಪ್ರಜಾತಿ ವಿಶ್ವಾಸ","claimed_by_label":"🏥 ಕ್ಲೇಮ್ ಮಾಡಿದವರು","map_accuracy_label":"📍 ನಕ್ಷೆ ನಿಖರತೆ","language_label":"🌐 ಭಾಷೆ","exact_location":"✅ ನಿಖರ ಸ್ಥಳ","approx_location":"⚠️ ಅಂದಾಜು ಸ್ಥಳ","activity_title":"ಚಟುವಟಿಕೆ ದಾಖಲೆ","claimed_toast":"ಘಟನೆ ಕ್ಲೇಮ್ ಮಾಡಲಾಗಿದೆ.","enroute_toast":"ತಂಡ ದಾರಿಯಲ್ಲಿದೆ.","rescued_toast":"ರಕ್ಷಣೆ ದೃಢಪಡಿಸಲಾಗಿದೆ!","not_logged_in":"ಲಾಗಿನ್ ಆಗಿಲ್ಲ","unclaimed":"ಕ್ಲೇಮ್ ಆಗಿಲ್ಲ","claimed":"ಕ್ಲೇಮ್ ಆಗಿದೆ","en_route":"ದಾರಿಯಲ್ಲಿ","rescued":"ರಕ್ಷಿಸಲಾಗಿದೆ","hotspots_title":"ಹಾಟ್‌ಸ್ಪಾಟ್‌ಗಳು","no_incidents_period":"ಈ ಅವಧಿಯಲ್ಲಿ ಘಟನೆಗಳಿಲ್ಲ"},
+    hi: {"app_name":"RescueNet","live_monitoring":"लाइव निगरानी","feed_title":"सोशल फ़ीड","detail_title":"घटना विवरण","report_btn":"+ नई घटना रिपोर्ट करें","submit_btn":"रिपोर्ट सबमिट करें","claim_btn":"दावा करें","enroute_btn":"रास्ते में है","rescued_btn":"बचाया गया","rescue_done":"बचाव पूर्ण। रिपोर्टर को स्वतः उत्तर भेजा गया।","signin_btn":"साइन इन / पंजीकरण","logout_btn":"लॉग आउट","login_prompt":"🔒 कार्रवाई के लिए साइन इन करें","animal_label":"जानवर","urgency_label":"तात्कालिकता","injury_label":"चोट / स्थिति","location_label":"स्थान","source_label":"स्रोत","ai_severity_label":"🤖 AI गंभीरता","ai_confidence_label":"🤖 प्रजाति विश्वास","claimed_by_label":"🏥 दावेदार","map_accuracy_label":"📍 मानचित्र सटीकता","language_label":"🌐 भाषा","exact_location":"✅ सटीक स्थान","approx_location":"⚠️ अनुमानित स्थान","activity_title":"गतिविधि लॉग","claimed_toast":"घटना का दावा किया गया।","enroute_toast":"टीम रास्ते में है।","rescued_toast":"बचाव की पुष्टि हुई!","not_logged_in":"लॉग इन नहीं है","unclaimed":"अदावी","claimed":"दावा किया","en_route":"रास्ते में","rescued":"बचाया गया","hotspots_title":"हॉटस्पॉट","no_incidents_period":"इस अवधि में कोई घटना नहीं"}
+  };
+
+  let currentLanguage = localStorage.getItem('rn_language') || 'en';
+  let selectedIncidentIndex;
+
+  function changeLanguage(lang) {
+    currentLanguage = lang;
+    localStorage.setItem('rn_language', lang);
+    // Sync the dropdown
+    const sel = document.getElementById('language-select');
+    if (sel) sel.value = lang;
+    // Update all static elements with data-i18n
+    const t = translations[lang] || translations['en'];
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (t[key]) el.textContent = t[key];
+    });
+    // Re-render dynamic sections
+    renderDynamicFeed();
+    if (selectedIncidentIndex !== undefined) selectIncident(selectedIncidentIndex);
+    // Update auth button text
+    updateAuthUI();
+  }
+
+  let incidents = [];
+
+  // Load incidents from the backend API
+  async function loadIncidents() {
+    try {
+      const response = await fetch('/api/incidents');
+      if (!response.ok) throw new Error('Failed to fetch incidents');
+      incidents = await response.json();
+      renderDynamicFeed();
+      // Re-render map markers (map should already be initialized)
+      if (map) renderMarkers();
+      if (incidents.length > 0) selectIncident(0);
+      updateStats();
+      updateHotspotsList();
+    } catch (error) {
+      console.error('Error loading incidents:', error);
+      showToast('Could not load incidents. Using fallback data.');
+    }
+  }
+
+  const langDisplay = { en:'EN', ta:'தமிழ்', te:'తెలుగు', kn:'ಕನ್ನಡ', hi:'हिन्दी' };
+
+  function renderDynamicFeed() {
+    const list = document.getElementById('feed-scroll');
+    list.innerHTML = '';
+
+    if (incidents.length === 0) {
+      list.innerHTML = '<div style="padding:24px;text-align:center;color:var(--muted);font-size:12px;">No incidents yet.<br>Use "+ Report New Incident" to add one.</div>';
+      return;
+    }
+
+    incidents.forEach((inc, idx) => {
+      let platClass = 'whatsapp';
+      if (inc.source.toLowerCase().includes('facebook')) platClass = 'facebook';
+      if (inc.source.toLowerCase().includes('twitter') || inc.source.toLowerCase().includes('@')) platClass = 'twitter';
+
+      const parts = inc.source.split('·');
+      const author = parts.length > 1 ? parts[1].trim() : inc.source;
+      const badge = langDisplay[inc.language] || 'EN';
+
+      list.innerHTML += `
+        <div class="feed-item" id="feed-item-${idx}" onclick="selectIncident(${idx})">
+          <div class="feed-meta">
+            <span class="platform-tag ${platClass}">${platClass.charAt(0).toUpperCase() + platClass.slice(1)}</span>
+            <span class="urgency-tag ${inc.urgency.toLowerCase()}">${inc.urgency}</span>
+            <span class="language-tag">${badge}</span>
+          </div>
+          <div class="feed-text" style="font-size:11px;line-height:1.5;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${inc.post}</div>
+          <div class="feed-extract">
+            <span class="extract-chip"><span class="label">Animal</span>${inc.animal}</span>
+            <span class="extract-chip"><span class="label">Loc</span>${inc.location.split(',')[0]}</span>
+          </div>
+          <div class="feed-time">${inc.time} · ${author}</div>
+        </div>
+      `;
+    });
+  }
+
+  const statusLabel = { unclaimed: 'Unclaimed', claimed: 'Claimed', 'en-route': 'En Route', rescued: 'Rescued' };
+  const urgencyColors = { CRITICAL: '#ff4545', HIGH: '#ffb830', MEDIUM: '#2dff7a' };
+
+  // Setup Map
+  let map;
+  let mapMarkers = [];
+  const mapCenter = [12.9150, 80.1350]; // Shifted center north slightly to fit new areas
+
+  let tileLayer;
+
+  function initMap() {
+    map = L.map('real-map', {
+      center: mapCenter,
+      zoom: 11, // Widened zoom to see more of Chennai
+      zoomControl: false,
+      attributionControl: false
+    });
+
+    // We start with dark matter tile layer for default Emerald
+    tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19
+    }).addTo(map);
+
+    renderMarkers();
+
+    // Force Leaflet to recalculate container size (fixes blank map on initial load)
+    setTimeout(() => map.invalidateSize(), 100);
+
+    document.querySelectorAll('.map-btn')[0].onclick = () => map.zoomIn();
+    document.querySelectorAll('.map-btn')[1].onclick = () => map.zoomOut();
+    document.querySelectorAll('.map-btn')[2].onclick = () => map.setView(mapCenter, 11);
+  }
+
+  function renderMarkers(incList) {
+    mapMarkers.forEach(m => map.removeLayer(m));
+    mapMarkers = [];
+
+    const list = incList || incidents;
+    list.forEach((inc, idx) => {
+      // Resolve global index for click handler (needed for selectIncident)
+      const globalIdx = incList ? incidents.indexOf(inc) : idx;
+      const activeFilterText = document.querySelector('.filter-pill.active').textContent.toLowerCase().trim();
+      if (activeFilterText !== 'all' && inc.status !== activeFilterText.replace(' ', '-')) return;
+
+      const markerClass = inc.status === 'en-route' ? 'en-route' : inc.status;
+      const htmlStr = `
+        <div class="marker ${markerClass}">
+          <div class="marker-dot" style="animation-delay: ${(idx * 0.1).toFixed(1)}s"></div>
+          <div class="marker-label">${inc.animal} / ${inc.location.split(',')[0]} — ${inc.urgency}</div>
+        </div>
+      `;
+      
+      const customIcon = L.divIcon({
+        className: 'custom-leaflet-marker',
+        html: htmlStr,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+
+      const m = L.marker(inc.latlng, { icon: customIcon }).addTo(map);
+      m.on('click', () => {
+        selectIncident(globalIdx !== -1 ? globalIdx : idx);
+        map.flyTo(inc.latlng, 14, { duration: 0.6 });
+      });
+      mapMarkers.push(m);
+    });
+  }
+
+  function selectIncident(idx) {
+    selectedIncidentIndex = idx;
+    document.querySelectorAll('.feed-item').forEach((el, i) => {
+      el.classList.toggle('active', i === idx);
+    });
+
+    const inc = incidents[idx];
+    const detail = document.getElementById('incident-detail');
+    // Hide empty-state placeholder when an incident is selected
+    const emptyState = document.getElementById('detail-empty-state');
+    if (emptyState) emptyState.style.display = 'none';
+    const t = translations[currentLanguage] || translations['en'];
+
+    let actionBtns = '';
+    if (!accessToken) {
+      if (inc.status !== 'rescued') {
+        actionBtns = `<button class="action-btn secondary" onclick="openAuth()" style="border-color:var(--text-dim);color:var(--text-dim);">${t['login_prompt'] || '🔒 Sign in to take action'}</button>`;
+      }
+    } else {
+      if (inc.actions.includes('claim') && inc.status === 'unclaimed') {
+        actionBtns += `<button class="action-btn primary" onclick="updateStatus(${idx},'claimed')">${t['claim_btn'] || 'Claim Incident'}</button>`;
+      }
+      if (inc.actions.includes('enroute') && (inc.status === 'claimed' || inc.status === 'unclaimed')) {
+        actionBtns += `<button class="action-btn secondary" onclick="updateStatus(${idx},'en-route')">${t['enroute_btn'] || 'Mark En Route'}</button>`;
+      }
+      if (inc.actions.includes('rescued') || inc.status === 'en-route') {
+        actionBtns += `<button class="action-btn primary" style="background:#1a9949" onclick="updateStatus(${idx},'rescued')">${t['rescued_btn'] || 'Mark Rescued'}</button>`;
+      }
+    }
+    if (inc.status === 'rescued') {
+      actionBtns += `<div style="text-align:center;padding:12px;font-size:11px;color:var(--green)">${t['rescue_done'] || 'Rescue complete. Auto-reply sent to reporter.'}</div>`;
+    }
+
+    const statusLabels = {
+      unclaimed: t['unclaimed'] || 'Unclaimed',
+      claimed:   t['claimed']   || 'Claimed',
+      'en-route':t['en_route']  || 'En Route',
+      rescued:   t['rescued']   || 'Rescued'
+    };
+
+    const incLang = langDisplay[inc.language] || 'EN';
+
+    detail.innerHTML = `
+      <div class="detail-section">
+        <div class="incident-title">${inc.title}</div>
+        <div class="incident-id">${inc.id} · ${inc.time}</div>
+        <div class="status-badge ${inc.status}">${statusLabels[inc.status]}</div>
+      </div>
+
+      <div class="original-post">${inc.post}</div>
+
+      <div class="info-grid">
+        <div class="info-card">
+          <div class="info-card-label" data-i18n="animal_label">${t['animal_label'] || 'Animal'}</div>
+          <div class="info-card-value">${inc.animal}</div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-label" data-i18n="urgency_label">${t['urgency_label'] || 'Urgency'}</div>
+          <div class="info-card-value" style="color:${urgencyColors[inc.urgency]}">${inc.urgency}</div>
+        </div>
+        <div class="info-card" style="grid-column:1/-1">
+          <div class="info-card-label" data-i18n="injury_label">${t['injury_label'] || 'Injury / Condition'}</div>
+          <div class="info-card-value">${inc.injury}</div>
+        </div>
+        <div class="info-card" style="grid-column:1/-1">
+          <div class="info-card-label" data-i18n="location_label">${t['location_label'] || 'Location'}</div>
+          <div class="info-card-value">${inc.location}</div>
+        </div>
+        <div class="info-card" style="grid-column:1/-1">
+          <div class="info-card-label" data-i18n="source_label">${t['source_label'] || 'Source'}</div>
+          <div class="info-card-value" style="font-size:11px">${inc.source}</div>
+        </div>
+        <div class="info-card" style="grid-column:1/-1">
+          <div class="info-card-label" data-i18n="language_label">${t['language_label'] || '🌐 Language'}</div>
+          <div class="info-card-value"><span class="language-tag" style="font-size:11px;padding:3px 10px">${incLang}</span></div>
+        </div>
+        ${inc.severity ? `
+        <div class="info-card">
+          <div class="info-card-label" data-i18n="ai_severity_label">${t['ai_severity_label'] || '🤖 AI Severity'}</div>
+          <div class="info-card-value" style="color:${inc.severity === 'severe' ? 'var(--red)' : inc.severity === 'moderate' ? 'var(--amber)' : 'var(--green)'}">${inc.severity.charAt(0).toUpperCase() + inc.severity.slice(1)}</div>
+        </div>` : ''}
+        ${inc.species_confidence ? `
+        <div class="info-card">
+          <div class="info-card-label" data-i18n="ai_confidence_label">${t['ai_confidence_label'] || '🤖 Species Confidence'}</div>
+          <div class="info-card-value" style="color:var(--green)">${(inc.species_confidence * 100).toFixed(0)}%</div>
+        </div>` : ''}
+        ${inc.ngo_claimed ? `
+        <div class="info-card" style="grid-column:1/-1">
+          <div class="info-card-label" data-i18n="claimed_by_label">${t['claimed_by_label'] || '🏥 Claimed By'}</div>
+          <div class="info-card-value" style="color:var(--blue)">${inc.ngo_claimed}</div>
+        </div>` : ''}
+        <div class="info-card" style="grid-column:1/-1">
+          <div class="info-card-label" data-i18n="map_accuracy_label">${t['map_accuracy_label'] || '📍 Map Accuracy'}</div>
+          <div class="info-card-value" style="color:${inc.geocoded ? 'var(--green)' : 'var(--amber)'}">
+            ${inc.geocoded ? (t['exact_location'] || '✅ Exact location (geocoded)') : (t['approx_location'] || '⚠️ Approximate (fallback coordinates)')}
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+      ${actionBtns}
+    `;
+  }
+
+  async function updateStatus(idx, newStatus) {
+    if (!accessToken) {
+      showToast('⚠️ Please sign in to take action.');
+      openAuth();
+      return;
+    }
+    const incident = incidents[idx];
+    const id = parseInt(incident.id.split('-')[1]);
+    try {
+      const response = await fetch(`/api/incident/${id}?status=${newStatus}`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${accessToken}` }
+      });
+      if (response.status === 401) {
+        showToast('Session expired. Please sign in again.');
+        accessToken = null; currentNGO = null;
+        localStorage.removeItem('rn_token'); localStorage.removeItem('rn_ngo');
+        updateAuthUI(); openAuth(); return;
+      }
+      if (!response.ok) throw new Error('Update failed');
+      
+      incident.status = newStatus;
+      if (newStatus === 'claimed') { incident.actions = ['enroute', 'rescued']; incident.ngo_claimed = currentNGO; }
+      else if (newStatus === 'en-route') incident.actions = ['rescued'];
+      else if (newStatus === 'rescued') incident.actions = [];
+      
+      selectIncident(idx);
+      updateStats();
+      renderMarkers();
+      
+      const t = translations[currentLanguage] || translations['en'];
+      const msgs = {
+        claimed:   t['claimed_toast']  || 'Incident claimed. Team assigned.',
+        'en-route':t['enroute_toast']  || 'Team en route to location.',
+        rescued:   t['rescued_toast']  || 'Rescue confirmed! Auto-reply sent to reporter.'
+      };
+      showToast(msgs[newStatus]);
+      
+      const log = document.getElementById('activity-log');
+      // Hide the empty placeholder once real activity appears
+      const actEmpty = document.getElementById('activity-empty');
+      if (actEmpty) actEmpty.style.display = 'none';
+      const item = document.createElement('div');
+      item.className = 'activity-item';
+      const color = newStatus === 'rescued' ? 'green' : newStatus === 'en-route' ? 'amber' : 'blue';
+      item.innerHTML = `<div class="activity-dot ${color}"></div><div><div>${msgs[newStatus]}</div><div class="activity-time">just now</div></div>`;
+      log.insertBefore(item, log.children[1]);
+    } catch (error) {
+      console.error(error);
+      showToast('Failed to update status');
+    }
+  }
+
+  function updateStats() {
+    const unclaimed = incidents.filter(i => i.status === 'unclaimed').length;
+    const enroute   = incidents.filter(i => i.status === 'en-route').length;
+    const rescued   = incidents.filter(i => i.status === 'rescued').length;
+    const total     = incidents.length;
+    document.getElementById('stat-unclaimed').textContent = unclaimed;
+    document.getElementById('stat-enroute').textContent   = enroute;
+    document.getElementById('stat-rescued').textContent   = rescued;
+    // Reports per hour: incidents created in last 60 min
+    const now = Date.now();
+    const recentCount = incidents.filter(i => {
+      if (!i.created_at) return false;
+      return (now - new Date(i.created_at).getTime()) < 3600000;
+    }).length;
+    const rph = recentCount.toFixed(1);
+    const rphEl = document.querySelector('#stat-rph');
+    if (rphEl) rphEl.textContent = rph;
+    // Dynamic new-count badge: incidents in the last 24 hours
+    const dayMs = 86400000;
+    const newCount = incidents.filter(i => i.created_at && (Date.now() - new Date(i.created_at).getTime()) < dayMs).length;
+    const newBadge = document.getElementById('new-count');
+    if (newBadge) newBadge.textContent = newCount > 0 ? newCount + ' new' : '';
+  }
+
+  function showToast(msg) {
+    const toast = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3200);
+  }
+
+  function toggleFilter(el) {
+    document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    renderMarkers();
+  }
+
+  // Clock
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('en-IN', { hour12: false });
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ─── Auth State ────────────────────────────────────────────────
+  let accessToken = localStorage.getItem('rn_token') || null;
+  let currentNGO = localStorage.getItem('rn_ngo') || null;
+  let authMode = 'login';
+
+  function updateAuthUI() {
+    const badge = document.getElementById('ngo-badge');
+    const btn = document.getElementById('nav-auth-btn');
+    const t = translations[currentLanguage] || translations['en'];
+    if (accessToken && currentNGO) {
+      badge.textContent = currentNGO + ' — NGO Dashboard';
+      badge.classList.remove('logged-out');
+      badge.style.opacity = '1';
+      btn.textContent = t['logout_btn'] || 'Log Out';
+    } else {
+      badge.textContent = t['not_logged_in'] || 'Not logged in';
+      badge.classList.add('logged-out');
+      badge.style.opacity = '';
+      btn.textContent = t['signin_btn'] || 'Sign In / Register';
+    }
+  }
+
+  function toggleAuthAction() {
+    if (accessToken) {
+      // Log out
+      accessToken = null;
+      currentNGO = null;
+      localStorage.removeItem('rn_token');
+      localStorage.removeItem('rn_ngo');
+      updateAuthUI();
+      showToast('Logged out successfully.');
+      // Re-render to hide action buttons
+      const active = document.querySelector('.feed-item.active');
+      if (active) {
+        const idx = parseInt(active.id.replace('feed-item-', ''));
+        selectIncident(idx);
+      }
+    } else {
+      openAuth();
+    }
+  }
+
+  function openAuth() {
+    // Always reset to login mode when opening
+    authMode = 'login';
+    document.getElementById('auth-title').textContent = 'Welcome Back';
+    document.getElementById('auth-subtitle').textContent = 'Sign in to coordinate rescues';
+    document.getElementById('auth-submit-btn').textContent = 'Sign In';
+    document.getElementById('auth-switch-text').textContent = "Don't have an account?";
+    document.getElementById('auth-switch-link').textContent = 'Register NGO';
+    document.getElementById('auth-ngo-name').style.display = 'none';
+    // Clear fields and errors
+    document.getElementById('auth-email').value = '';
+    document.getElementById('auth-password').value = '';
+    document.getElementById('auth-ngo-name').value = '';
+    document.getElementById('auth-error').style.display = 'none';
+    document.getElementById('auth-overlay').classList.add('active');
+  }
+
+  function closeAuth() {
+    document.getElementById('auth-overlay').classList.remove('active');
+  }
+
+  function toggleAuthMode() {
+    authMode = authMode === 'login' ? 'signup' : 'login';
+    const ngoField = document.getElementById('auth-ngo-name');
+    if (authMode === 'login') {
+      document.getElementById('auth-title').textContent = 'Welcome Back';
+      document.getElementById('auth-subtitle').textContent = 'Sign in to coordinate rescues';
+      document.getElementById('auth-submit-btn').textContent = 'Sign In';
+      document.getElementById('auth-switch-text').textContent = "Don't have an account?";
+      document.getElementById('auth-switch-link').textContent = 'Register NGO';
+      ngoField.style.display = 'none';
+    } else {
+      document.getElementById('auth-title').textContent = 'Register Your NGO';
+      document.getElementById('auth-subtitle').textContent = 'Join the rescue network';
+      document.getElementById('auth-submit-btn').textContent = 'Create Account';
+      document.getElementById('auth-switch-text').textContent = 'Already have an account?';
+      document.getElementById('auth-switch-link').textContent = 'Sign In';
+      ngoField.style.display = 'block';
+    }
+  }
+
+  async function handleAuth() {
+    const email = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value;
+    const ngoName = document.getElementById('auth-ngo-name').value.trim();
+    const errEl = document.getElementById('auth-error');
+    errEl.style.display = 'none';
+
+    if (!email || !password) {
+      errEl.textContent = 'Email and password are required.';
+      errEl.style.display = 'block';
+      return;
+    }
+
+    if (authMode === 'signup') {
+      if (!ngoName) {
+        errEl.textContent = 'NGO name is required for registration.';
+        errEl.style.display = 'block';
+        return;
+      }
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password, ngo_name: ngoName })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.detail || 'Registration failed.';
+          errEl.style.display = 'block';
+          return;
+        }
+        // Auto-login after registration
+        authMode = 'login';
+        await handleAuth();
+        return;
+      } catch (e) {
+        errEl.textContent = 'Network error during registration.';
+        errEl.style.display = 'block';
+        return;
+      }
+    }
+
+    // Login flow
+    try {
+      const formData = new URLSearchParams();
+      formData.append('username', email);
+      formData.append('password', password);
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.detail || 'Login failed.';
+        errEl.style.display = 'block';
+        return;
+      }
+      accessToken = data.access_token;
+      currentNGO = data.ngo_name;
+      localStorage.setItem('rn_token', accessToken);
+      localStorage.setItem('rn_ngo', currentNGO);
+      closeAuth();
+      updateAuthUI();
+      showToast('✅ Signed in as ' + currentNGO);
+      // Re-render current incident to show action buttons
+      const active = document.querySelector('.feed-item.active');
+      if (active) {
+        const idx = parseInt(active.id.replace('feed-item-', ''));
+        selectIncident(idx);
+      }
+    } catch (e) {
+      errEl.textContent = 'Network error during login.';
+      errEl.style.display = 'block';
+    }
+  }
+
+  // Handle Theme Change
+  function changeTheme(themeVal) {
+    document.body.setAttribute('data-theme', themeVal);
+    
+    // Check if light theme or dark theme for the map tiles
+    const isLight = themeVal === 'cloud' || themeVal === 'paper';
+    const tileUrl = isLight 
+      ? 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+      : 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+      
+    tileLayer.setUrl(tileUrl);
+  }
+
+  // Handle NGO Location Change
+  function changeNGOView(ngoName) {
+    showToast('Switched dashboard view: ' + ngoName);
+    const locations = {
+      'PFA Potheri': [12.8235, 80.0438],
+      'PFA Tambaram': [12.9249, 80.1100],
+      'PFA Besant Nagar': [13.0003, 80.2673],
+      'PFA Anna Nagar': [13.0827, 80.2118],
+      'PFA Porur': [13.0382, 80.1565]
+    };
+    if (locations[ngoName] && map) {
+      map.flyTo(locations[ngoName], 13, {
+        animate: true,
+        duration: 1.2
+      });
+    }
+  }
+
+  // Handle Report Form
+  document.getElementById('show-report-form').addEventListener('click', () => {
+    const container = document.getElementById('report-form-container');
+    container.style.display = container.style.display === 'none' ? 'block' : 'none';
+  });
+
+  document.getElementById('report-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    try {
+      const response = await fetch('/api/report', {
+        method: 'POST',
+        body: formData
+      });
+      if (!response.ok) {
+        // Handle duplicate image or other errors
+        const errData = await response.json().catch(() => null);
+        const errMsg = errData && errData.detail ? errData.detail : 'Submission failed';
+        showToast('⚠️ ' + errMsg);
+        return;
+      }
+      const result = await response.json();
+      let msg = 'Report submitted successfully!';
+      if (result.ai_species) msg += ` AI detected: ${result.ai_species} (${(result.ai_confidence*100).toFixed(0)}% conf)`;
+      showToast(msg);
+      // Hide form & reset — WebSocket will update the feed automatically
+      document.getElementById('report-form-container').style.display = 'none';
+      e.target.reset();
+    } catch (error) {
+      console.error(error);
+      showToast('Error submitting report');
+    }
+  });
+
+  // ─── WebSocket Real-Time Updates ───────────────────────────────
+  let socket;
+  let reconnectAttempts = 0;
+
+  function connectWebSocket() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    socket = new WebSocket(`${proto}://${location.host}/ws`);
+
+    socket.onopen = () => {
+      console.log('WebSocket connected');
+      reconnectAttempts = 0;
+    };
+
+    socket.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      handleWebSocketMessage(data);
+    };
+
+    socket.onclose = () => {
+      reconnectAttempts++;
+      const delay = Math.min(3000 * reconnectAttempts, 15000);
+      console.log(`WebSocket disconnected. Reconnecting in ${delay}ms…`);
+      setTimeout(connectWebSocket, delay);
+    };
+
+    socket.onerror = (err) => {
+      console.error('WebSocket error:', err);
+      socket.close();
+    };
+  }
+
+  function handleWebSocketMessage(data) {
+    if (data.type === 'new_incident') {
+      // Avoid duplicate if this client just submitted the report
+      const exists = incidents.some(i => i.id === data.incident.id);
+      if (!exists) {
+        incidents.unshift(data.incident);
+        renderDynamicFeed();
+        if (!showHeatmap) renderMarkers();
+        else updateMapLayer();
+        updateStats();
+        updateHotspotsList();
+        showToast('🆕 New incident: ' + data.incident.animal + ' at ' + data.incident.location);
+      }
+    } else if (data.type === 'status_update') {
+      const formattedId = `INC-${data.incident_id.toString().padStart(4, '0')}`;
+      const idx = incidents.findIndex(inc => inc.id === formattedId);
+      if (idx !== -1) {
+        incidents[idx].status = data.status;
+        if (data.ngo) incidents[idx].ngo_claimed = data.ngo;
+        // Update actions
+        if (data.status === 'claimed') incidents[idx].actions = ['enroute', 'rescued'];
+        else if (data.status === 'en-route') incidents[idx].actions = ['rescued'];
+        else if (data.status === 'rescued') incidents[idx].actions = [];
+        // Re-render if this incident is selected
+        const activeEl = document.querySelector('.feed-item.active');
+        if (activeEl && activeEl.id === 'feed-item-' + idx) selectIncident(idx);
+        renderDynamicFeed();
+        renderMarkers();
+        updateStats();
+      }
+    }
+  }
+
+  // ─── Phase 10: Heatmap & Hotspots ────────────────────────────────
+  let heatmapLayer = null;
+  let showHeatmap = false;
+  let currentTimeFilter = 'all';
+
+  const severityWeight = { 'none': 1, 'minor': 2, 'moderate': 3, 'severe': 4 };
+
+  function filterIncidentsByDate(list, days) {
+    if (days === 'all') return list;
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - parseInt(days));
+    return list.filter(inc => {
+      if (!inc.created_at) return true; // include incidents with no date
+      return new Date(inc.created_at) >= cutoff;
+    });
+  }
+
+  function getHeatmapData(list) {
+    return list
+      .filter(inc => inc.latlng && inc.latlng[0] && inc.latlng[1])
+      .map(inc => [
+        inc.latlng[0],
+        inc.latlng[1],
+        severityWeight[inc.severity] || 1
+      ]);
+  }
+
+  function updateMapLayer() {
+    if (heatmapLayer) { map.removeLayer(heatmapLayer); heatmapLayer = null; }
+    const filtered = filterIncidentsByDate(incidents, currentTimeFilter);
+    if (!showHeatmap) {
+      renderMarkers(filtered);
+      return;
+    }
+    // Hide individual markers, show heatmap
+    mapMarkers.forEach(m => map.removeLayer(m));
+    mapMarkers = [];
+    const heatData = getHeatmapData(filtered);
+    if (heatData.length === 0) return;
+    heatmapLayer = L.heatLayer(heatData, {
+      radius: 30,
+      blur: 18,
+      maxZoom: 13,
+      gradient: { 0.2: '#38c5ff', 0.5: 'lime', 0.75: 'orange', 1.0: '#ff4545' }
+    }).addTo(map);
+  }
+
+  function updateHotspotsList() {
+    const filtered = filterIncidentsByDate(incidents, currentTimeFilter);
+    const t = translations[currentLanguage] || translations['en'];
+    const locationCounts = {};
+    filtered.forEach(inc => {
+      const loc = inc.location ? inc.location.split(',')[0].trim() : 'Unknown';
+      locationCounts[loc] = (locationCounts[loc] || 0) + 1;
+    });
+    const sorted = Object.entries(locationCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const hotspotsDiv = document.getElementById('hotspots-list');
+    if (!hotspotsDiv) return;
+    if (sorted.length === 0) {
+      hotspotsDiv.innerHTML = `<div style="color:var(--text-dim)">${t['no_incidents_period'] || 'No incidents in this period'}</div>`;
+      return;
+    }
+    const medals = ['1.','2.','3.','4.','5.'];
+    hotspotsDiv.innerHTML = sorted.map(([loc, count], i) =>
+      `<div class="hotspot-row">
+        <span class="hotspot-rank">${medals[i]}</span>
+        <span class="hotspot-loc">${loc}</span>
+        <span class="hotspot-count">${count}</span>
+      </div>`
+    ).join('');
+  }
+
+  // Event listeners for heatmap toggle and time filter
+  document.addEventListener('DOMContentLoaded', () => {
+    const toggleBtn = document.getElementById('toggle-heatmap');
+    const timeFilter = document.getElementById('time-filter');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        showHeatmap = !showHeatmap;
+        toggleBtn.classList.toggle('active', showHeatmap);
+        toggleBtn.title = showHeatmap ? 'Heatmap: ON — click to switch to markers' : 'Heatmap: OFF — click to enable';
+        updateMapLayer();
+      });
+      // Set initial tooltip
+      toggleBtn.title = 'Heatmap: OFF — click to enable';
+    }
+
+  });
+
+  // ─── App Initialization ────────────────────────────────────────
+  async function initApp() {
+    updateAuthUI();
+    changeLanguage(currentLanguage);  // apply saved language on boot
+    await loadIncidents();
+    initMap();
+    connectWebSocket();
+  }
+
+  initApp();
+</script>
+</body>
+</html>
